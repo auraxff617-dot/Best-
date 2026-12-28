@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "studio.ai.az_crazy_3d_oggy_infinite_world.twa",
+      "sha256_cert_fingerprints": [
+        "51:C2:95:EC:F3:DA:D1:86:33:34:AA:5D:94:FB:BE:AE:D5:EC:9B:2A:50:55:FF:BA:81:37:77:52:A6:02:8C:A8"
+      ]
+    }
+  }
+]

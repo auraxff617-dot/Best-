@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Chakra Petch", system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --color-neon: #39ff14;
+  --color-neon-soft: #22d64f;
+  --color-obsidian: #050806;
+  --color-surface: #0b110d;
+  --color-surface-elevated: #111b15;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background-color: #050806;
+  color: #ecfdf3;
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+
+.font-display {
+  font-family: "Chakra Petch", system-ui, sans-serif;
+}
+
+.font-mono {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+input[type="range"].neon-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: #1b2a20;
+  outline: none;
+}
+
+input[type="range"].neon-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #39ff14;
+  border: 2px solid #050806;
+  cursor: pointer;
+}
+
+input[type="range"].neon-range::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #39ff14;
+  border: 2px solid #050806;
+  cursor: pointer;
+}
+
+/* Custom subtle scrollbars inside settings overlays */
+.game-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.game-scroll::-webkit-scrollbar-track {
+  background: rgba(11, 17, 13, 0.8);
+}
+.game-scroll::-webkit-scrollbar-thumb {
+  background: rgba(57, 255, 20, 0.35);
+  border-radius: 999px;
+}

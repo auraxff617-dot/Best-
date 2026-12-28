@@ -1,0 +1,2 @@
+rootProject.name = 'AZ CRAZY 3D'
+include ':app'
