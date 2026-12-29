@@ -15,21 +15,21 @@ jobs:
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
 
       - name: Build latest 3D web game
         run: |
           npm install --legacy-peer-deps
           npm run build
+          rm -rf android/app/src/main/assets/public
           mkdir -p android/app/src/main/assets/public
-          rm -rf android/app/src/main/assets/public/*
           cp -r dist/. android/app/src/main/assets/public/
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
       - name: Setup Android SDK 34
         run: |
@@ -40,6 +40,7 @@ jobs:
           fi
           echo "sdk.dir=$SDK" > android/local.properties
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           if [ -x "$SDK/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
             "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
@@ -48,13 +49,42 @@ jobs:
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.7
+          gradle-version: '8.7'
 
       - name: Compile standalone offline APK
         working-directory: android
         run: |
-          test -f gradle.properties || printf "android.useAndroidX=true\nandroid.enableJetifier=true\n" > gradle.properties
-          gradle assembleDebug --no-daemon --stacktrace
+          set +e
+          if [ ! -f local.properties ] && [ -n "${ANDROID_HOME:-}" ]; then
+            echo "sdk.dir=$ANDROID_HOME" > local.properties
+          fi
+          if [ ! -f gradle.properties ]; then
+            printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.nonTransitiveRClass=false\n" > gradle.properties
+          fi
+          echo "=== Environment Check ==="
+          java -version
+          which gradle && gradle --version | head -n 6
+          echo "ANDROID_HOME=${ANDROID_HOME:-EMPTY}"
+          cat local.properties
+          ls -la
+          echo "=== Starting Gradle Build ==="
+          gradle assembleDebug --no-daemon --stacktrace > /tmp/gradle-build.log 2>&1
+          STATUS=$?
+          cat /tmp/gradle-build.log
+          if [ $STATUS -ne 0 ]; then
+            {
+              echo "## ❌ Android APK Build Error"
+              echo '```text'
+              grep -nE -A 4 -B 1 "FAILURE:|What went wrong:|Execution failed|Caused by:|error:|ERROR:|Could not|Exception" /tmp/gradle-build.log | head -n 80
+              echo '```'
+              echo "### Last 40 lines"
+              echo '```text'
+              tail -n 40 /tmp/gradle-build.log
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit $STATUS
+          fi
+          echo "## ✅ AZ CRAZY 3D Offline APK Ready" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
