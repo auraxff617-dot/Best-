@@ -1,5 +1,7 @@
 package com.azcrazy3d.oggyinfinite;
 
+import android.app.Activity;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
@@ -11,10 +13,15 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.webkit.WebViewAssetLoader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
 
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
+    private static final String APP_HOST = "appassets.androidplatform.net";
+    private static final String APP_START_URL = "https://" + APP_HOST + "/index.html";
     private WebView webView;
 
     @Override
@@ -34,26 +41,103 @@ public class MainActivity extends AppCompatActivity {
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-
-        final WebViewAssetLoader.AssetsPathHandler assetsHandler = new WebViewAssetLoader.AssetsPathHandler(this);
-        final WebViewAssetLoader assetLoader = new WebViewAssetLoader.Builder()
-            .addPathHandler("/", path -> {
-                String mapped = (path == null || path.isEmpty() || "/".equals(path))
-                    ? "public/index.html"
-                    : "public/" + (path.startsWith("/") ? path.substring(1) : path);
-                return assetsHandler.handle(mapped);
-            })
-            .build();
+        settings.setAllowFileAccess(false);
+        settings.setAllowContentAccess(false);
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                return assetLoader.shouldInterceptRequest(request.getUrl());
+                Uri url = request.getUrl();
+                if (url != null && APP_HOST.equalsIgnoreCase(url.getHost())) {
+                    return serveOfflineAsset(url.getPath());
+                }
+                return null;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri url = request.getUrl();
+                if (url != null && APP_HOST.equalsIgnoreCase(url.getHost())) {
+                    return false;
+                }
+                // Keep app strictly standalone without launching external browsers
+                return true;
             }
         });
-        webView.loadUrl("https://appassets.androidplatform.net/index.html");
+
+        webView.loadUrl(APP_START_URL);
         setContentView(webView);
         hideSystemUI();
+    }
+
+    private WebResourceResponse serveOfflineAsset(String rawPath) {
+        String path = (rawPath == null || rawPath.isEmpty() || "/".equals(rawPath))
+            ? "index.html"
+            : (rawPath.startsWith("/") ? rawPath.substring(1) : rawPath);
+
+        if (path.contains("..")) {
+            return notFoundResponse();
+        }
+
+        String assetPath = "public/" + path;
+        try {
+            InputStream stream = getAssets().open(assetPath);
+            return buildAssetResponse(path, stream);
+        } catch (IOException ignored) {
+            // SPA fallback for extension-less routes
+            int lastSlash = path.lastIndexOf('/');
+            String lastSegment = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
+            if (!lastSegment.contains(".")) {
+                try {
+                    InputStream fallback = getAssets().open("public/index.html");
+                    return buildAssetResponse("index.html", fallback);
+                } catch (IOException ignored2) {
+                    return notFoundResponse();
+                }
+            }
+            return notFoundResponse();
+        }
+    }
+
+    private WebResourceResponse buildAssetResponse(String path, InputStream stream) {
+        String mimeType = getMimeType(path);
+        String encoding = isTextMime(mimeType) ? "UTF-8" : null;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Access-Control-Allow-Origin", "*");
+        headers.put("Cache-Control", "public, max-age=31536000");
+        return new WebResourceResponse(mimeType, encoding, 200, "OK", headers, stream);
+    }
+
+    private WebResourceResponse notFoundResponse() {
+        return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", null, null);
+    }
+
+    private boolean isTextMime(String mime) {
+        return mime.startsWith("text/")
+            || mime.equals("application/javascript")
+            || mime.equals("application/json")
+            || mime.equals("image/svg+xml");
+    }
+
+    private String getMimeType(String path) {
+        String lower = path.toLowerCase(Locale.US);
+        if (lower.endsWith(".html") || lower.endsWith(".htm")) return "text/html";
+        if (lower.endsWith(".js") || lower.endsWith(".mjs")) return "application/javascript";
+        if (lower.endsWith(".css")) return "text/css";
+        if (lower.endsWith(".json") || lower.endsWith(".webmanifest")) return "application/json";
+        if (lower.endsWith(".png")) return "image/png";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+        if (lower.endsWith(".svg")) return "image/svg+xml";
+        if (lower.endsWith(".ico")) return "image/x-icon";
+        if (lower.endsWith(".webp")) return "image/webp";
+        if (lower.endsWith(".wasm")) return "application/wasm";
+        if (lower.endsWith(".woff2")) return "font/woff2";
+        if (lower.endsWith(".woff")) return "font/woff";
+        if (lower.endsWith(".ttf")) return "font/ttf";
+        if (lower.endsWith(".mp3")) return "audio/mpeg";
+        if (lower.endsWith(".ogg")) return "audio/ogg";
+        if (lower.endsWith(".wav")) return "audio/wav";
+        return "application/octet-stream";
     }
 
     @Override
@@ -64,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @SuppressWarnings("deprecation")
     private void hideSystemUI() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController controller = getWindow().getInsetsController();
@@ -86,6 +171,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
             webView.goBack();

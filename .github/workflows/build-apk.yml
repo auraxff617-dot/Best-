@@ -45,6 +45,7 @@ jobs:
             yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
             "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
           fi
+          ls -la "$SDK/platforms" "$SDK/build-tools"
 
       - name: Setup Gradle 8.7
         uses: gradle/actions/setup-gradle@v4
@@ -58,28 +59,16 @@ jobs:
           if [ ! -f local.properties ] && [ -n "${ANDROID_HOME:-}" ]; then
             echo "sdk.dir=$ANDROID_HOME" > local.properties
           fi
-          if [ ! -f gradle.properties ]; then
-            printf "org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8\nandroid.useAndroidX=true\nandroid.enableJetifier=true\nandroid.nonTransitiveRClass=false\n" > gradle.properties
-          fi
-          echo "=== Environment Check ==="
-          java -version
-          which gradle && gradle --version | head -n 6
-          echo "ANDROID_HOME=${ANDROID_HOME:-EMPTY}"
-          cat local.properties
-          ls -la
-          echo "=== Starting Gradle Build ==="
           gradle assembleDebug --no-daemon --stacktrace > /tmp/gradle-build.log 2>&1
           STATUS=$?
           cat /tmp/gradle-build.log
           if [ $STATUS -ne 0 ]; then
+            echo "=== EXACT ERROR SUMMARY ==="
+            grep -nE -A 3 -B 1 "FAILURE:|What went wrong:|Execution failed|Caused by:|error:|ERROR:|Could not|Exception" /tmp/gradle-build.log | head -n 60
             {
               echo "## ❌ Android APK Build Error"
               echo '```text'
-              grep -nE -A 4 -B 1 "FAILURE:|What went wrong:|Execution failed|Caused by:|error:|ERROR:|Could not|Exception" /tmp/gradle-build.log | head -n 80
-              echo '```'
-              echo "### Last 40 lines"
-              echo '```text'
-              tail -n 40 /tmp/gradle-build.log
+              grep -nE -A 3 -B 1 "FAILURE:|What went wrong:|Execution failed|Caused by:|error:|ERROR:|Could not|Exception" /tmp/gradle-build.log | head -n 60
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
             exit $STATUS
